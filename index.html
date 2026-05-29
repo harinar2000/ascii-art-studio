@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ASCII Art Studio</title>
+<style>
+  :root {
+    --cream: #fff8f0;
+    --card: #ffffff;
+    --ink: #2b2320;
+    --muted: #8a7d73;
+    --coral: #ff6f5e;
+    --coral-deep: #e85544;
+    --amber: #ffb454;
+    --line: rgba(43,35,32,0.10);
+    --shadow: 0 10px 40px rgba(43,35,32,0.10);
+    --radius: 18px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, "Segoe UI", system-ui, sans-serif;
+    background: radial-gradient(1200px 600px at 70% -10%, #fff1e6 0%, var(--cream) 55%);
+    color: var(--ink);
+    min-height: 100vh;
+    line-height: 1.5;
+  }
+  header {
+    text-align: center;
+    padding: 2.6rem 1.25rem 1.2rem;
+  }
+  header .badge {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--coral-deep);
+    background: #ffe6df;
+    padding: 0.35rem 0.85rem;
+    border-radius: 999px;
+    margin-bottom: 1rem;
+  }
+  header h1 {
+    margin: 0 0 0.4rem;
+    font-size: clamp(1.9rem, 4vw, 2.8rem);
+    letter-spacing: -0.02em;
+  }
+  header p { margin: 0 auto; max-width: 540px; color: var(--muted); font-size: 1.02rem; }
+
+  .layout {
+    max-width: 1180px;
+    margin: 1rem auto 4rem;
+    padding: 0 1.25rem;
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    gap: 1.5rem;
+    align-items: start;
+  }
+  @media (max-width: 880px) { .layout { grid-template-columns: 1fr; } }
+
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 1.4rem;
+  }
+  .panel h2 {
+    margin: 0 0 1rem;
+    font-size: 0.78rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  /* Drop zone */
+  .drop {
+    border: 2px dashed #f0c4b8;
+    border-radius: 14px;
+    background: #fff6f2;
+    padding: 1.6rem 1rem;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .drop:hover, .drop.over { border-color: var(--coral); background: #ffeee8; transform: translateY(-1px); }
+  .drop .emoji { font-size: 2rem; }
+  .drop strong { display: block; margin-top: 0.4rem; }
+  .drop small { color: var(--muted); }
+  input[type=file] { display: none; }
+
+  .control { margin-top: 1.3rem; }
+  .control label {
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-size: 0.85rem; font-weight: 600; margin-bottom: 0.45rem;
+  }
+  .control label .val { color: var(--coral-deep); font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--coral); }
+
+  .seg { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+  .seg button {
+    flex: 1; min-width: 64px;
+    border: 1px solid var(--line); background: #fff; color: var(--ink);
+    padding: 0.5rem 0.4rem; border-radius: 10px; cursor: pointer;
+    font-size: 0.82rem; font-weight: 600; transition: all 0.15s;
+  }
+  .seg button.active { background: var(--coral); border-color: var(--coral); color: #fff; }
+
+  .toggles { display: flex; flex-direction: column; gap: 0.7rem; }
+  .switch { display: flex; align-items: center; justify-content: space-between; font-size: 0.9rem; font-weight: 600; cursor: pointer; }
+  .switch input { width: 0; height: 0; opacity: 0; position: absolute; }
+  .track { width: 44px; height: 26px; border-radius: 999px; background: #e7ddd5; position: relative; transition: background 0.2s; flex: none; }
+  .track::after { content:''; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,0.2); transition: transform 0.2s; }
+  .switch input:checked + .track { background: var(--coral); }
+  .switch input:checked + .track::after { transform: translateX(18px); }
+
+  /* Output */
+  .stage { min-height: 360px; display: flex; flex-direction: column; }
+  .toolbar { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+  .btn {
+    border: none; border-radius: 10px; padding: 0.6rem 1rem; cursor: pointer;
+    font-size: 0.85rem; font-weight: 700; transition: all 0.15s; color: #fff; background: var(--coral);
+  }
+  .btn:hover { background: var(--coral-deep); }
+  .btn.ghost { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+  .btn.ghost:hover { background: #faf3ee; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .art-wrap {
+    flex: 1; border-radius: 14px; overflow: auto; padding: 16px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .art-wrap.bg-dark  { background: #14110f; }
+  .art-wrap.bg-light { background: #ffffff; border: 1px solid var(--line); }
+  pre#art {
+    margin: 0; font-family: "SF Mono", Menlo, Consolas, monospace;
+    white-space: pre; line-height: 1.0; letter-spacing: 0;
+    font-size: 7px;
+  }
+  .empty { color: var(--muted); text-align: center; font-size: 0.95rem; }
+  .empty .big { font-size: 2.4rem; display:block; margin-bottom: 0.6rem; }
+
+  .hint { font-size: 0.78rem; color: var(--muted); margin-top: 0.9rem; }
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: var(--ink); color: #fff; padding: 0.7rem 1.2rem; border-radius: 999px;
+    font-size: 0.85rem; opacity: 0; pointer-events: none; transition: all 0.25s;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<header>
+  <span class="badge">✦ Built with Claude Code</span>
+  <h1>ASCII Art Studio</h1>
+  <p>Drop in a photo and watch it turn into text art. Everything happens right here in your browser — your photo never leaves your computer.</p>
+</header>
+
+<div class="layout">
+  <!-- CONTROLS -->
+  <aside class="panel">
+    <h2>1 · Your photo</h2>
+    <label class="drop" id="drop" for="file">
+      <span class="emoji">🖼️</span>
+      <strong>Drop a photo here</strong>
+      <small>or click to choose · or paste (⌘V)</small>
+    </label>
+    <input type="file" id="file" accept="image/*" />
+    <button class="btn ghost" id="sampleBtn" style="width:100%;margin-top:0.7rem;">Try a sample image</button>
+
+    <h2 style="margin-top:1.6rem;">2 · Tune it</h2>
+
+    <div class="control">
+      <label>Detail (width) <span class="val" id="widthVal">100</span></label>
+      <input type="range" id="width" min="40" max="200" value="100" step="2" />
+    </div>
+
+    <div class="control">
+      <label>Character style</label>
+      <div class="seg" id="charset">
+        <button data-cs="detailed" class="active">Fine</button>
+        <button data-cs="simple">Bold</button>
+        <button data-cs="blocks">Blocks</button>
+      </div>
+    </div>
+
+    <div class="control toggles">
+      <label class="switch">Color <input type="checkbox" id="color" checked /><span class="track"></span></label>
+      <label class="switch">Invert light/dark <input type="checkbox" id="invert" /><span class="track"></span></label>
+      <label class="switch">Dark background <input type="checkbox" id="bgDark" checked /><span class="track"></span></label>
+    </div>
+
+    <p class="hint">Tip: high-contrast photos — faces, logos, silhouettes — look best.</p>
+  </aside>
+
+  <!-- OUTPUT -->
+  <main class="panel stage">
+    <h2>3 · Your art</h2>
+    <div class="toolbar">
+      <button class="btn" id="copyBtn" disabled>Copy text</button>
+      <button class="btn ghost" id="txtBtn" disabled>Download .txt</button>
+      <button class="btn ghost" id="pngBtn" disabled>Download .png</button>
+      <button class="btn ghost" id="htmlBtn" disabled>Download .html</button>
+    </div>
+    <div class="art-wrap bg-dark" id="artWrap">
+      <div class="empty" id="empty"><span class="big">👋</span>Drop a photo on the left to begin.</div>
+      <pre id="art"></pre>
+    </div>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  const RAMPS = {
+    detailed: " .'`^\",:;Il!i~+_-?][}{1)(|\\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$",
+    simple:   " .:-=+*#%@",
+    blocks:   " ░▒▓█",
+  };
+
+  const els = {
+    file: document.getElementById('file'),
+    drop: document.getElementById('drop'),
+    sample: document.getElementById('sampleBtn'),
+    width: document.getElementById('width'),
+    widthVal: document.getElementById('widthVal'),
+    charset: document.getElementById('charset'),
+    color: document.getElementById('color'),
+    invert: document.getElementById('invert'),
+    bgDark: document.getElementById('bgDark'),
+    art: document.getElementById('art'),
+    artWrap: document.getElementById('artWrap'),
+    empty: document.getElementById('empty'),
+    copyBtn: document.getElementById('copyBtn'),
+    txtBtn: document.getElementById('txtBtn'),
+    pngBtn: document.getElementById('pngBtn'),
+    htmlBtn: document.getElementById('htmlBtn'),
+    toast: document.getElementById('toast'),
+  };
+
+  let currentImg = null;        // HTMLImageElement
+  let lastGrid = null;          // {cols, rows, chars:[], colors:[]}
+  let charsetKey = 'detailed';
+
+  function toast(msg) {
+    els.toast.textContent = msg;
+    els.toast.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => els.toast.classList.remove('show'), 1600);
+  }
+
+  function loadFile(file) {
+    if (!file || !file.type.startsWith('image/')) { toast('Please choose an image file.'); return; }
+    const reader = new FileReader();
+    reader.onload = e => {
+      const img = new Image();
+      img.onload = () => { currentImg = img; render(); };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function render() {
+    if (!currentImg) return;
+    const cols = parseInt(els.width.value, 10);
+    const ramp = RAMPS[charsetKey];
+    const n = ramp.length;
+    const invert = els.invert.checked;
+    const color = els.color.checked;
+
+    // downscale into an offscreen canvas; cells are ~2x tall, so halve rows
+    const ratio = currentImg.height / currentImg.width;
+    const rows = Math.max(1, Math.round(cols * ratio * 0.5));
+    const c = document.createElement('canvas');
+    c.width = cols; c.height = rows;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(currentImg, 0, 0, cols, rows);
+    const data = ctx.getImageData(0, 0, cols, rows).data;
+
+    const chars = new Array(rows);
+    const colors = color ? new Array(rows) : null;
+    const htmlLines = [];
+    let plain = '';
+
+    for (let y = 0; y < rows; y++) {
+      let line = '';
+      const lineChars = [];
+      const lineColors = color ? [] : null;
+      for (let x = 0; x < cols; x++) {
+        const i = (y * cols + x) * 4;
+        const r = data[i], g = data[i+1], b = data[i+2];
+        let t = (0.299*r + 0.587*g + 0.114*b) / 255;
+        if (invert) t = 1 - t;
+        const ch = ramp[Math.min(n - 1, Math.floor(t * n))];
+        lineChars.push(ch);
+        if (color) lineColors.push([r,g,b]);
+        if (color) {
+          const safe = ch === '<' ? '&lt;' : ch === '>' ? '&gt;' : ch === '&' ? '&amp;' : ch;
+          line += `<span style="color:rgb(${r},${g},${b})">${safe}</span>`;
+        }
+      }
+      chars[y] = lineChars;
+      if (color) colors[y] = lineColors;
+      plain += lineChars.join('') + '\n';
+      if (color) htmlLines.push(line);
+    }
+
+    lastGrid = { cols, rows, chars, colors, plain };
+
+    // size font so the whole thing fits the stage width
+    const wrapW = els.artWrap.clientWidth - 32;
+    const fontPx = Math.max(2, Math.min(11, wrapW / (cols * 0.6)));
+    els.art.style.fontSize = fontPx + 'px';
+
+    if (color) {
+      els.art.innerHTML = htmlLines.join('\n');
+    } else {
+      els.art.textContent = plain.replace(/\n$/, '');
+      els.art.style.color = els.bgDark.checked ? '#e9e2da' : '#1a1a1a';
+    }
+
+    els.empty.style.display = 'none';
+    [els.copyBtn, els.txtBtn, els.pngBtn, els.htmlBtn].forEach(b => b.disabled = false);
+  }
+
+  function downloadBlob(content, filename, type) {
+    const blob = new Blob([content], { type });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename; a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function exportPNG() {
+    if (!lastGrid) return;
+    const { cols, rows, chars, colors } = lastGrid;
+    const fs = 12, cw = fs * 0.6, ch = fs;
+    const c = document.createElement('canvas');
+    c.width = Math.ceil(cols * cw);
+    c.height = Math.ceil(rows * ch);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = els.bgDark.checked ? '#14110f' : '#ffffff';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.font = `${fs}px "SF Mono", Menlo, Consolas, monospace`;
+    ctx.textBaseline = 'top';
+    const flat = els.color.checked ? null : (els.bgDark.checked ? '#e9e2da' : '#1a1a1a');
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const chr = chars[y][x];
+        if (chr === ' ') continue;
+        if (flat) ctx.fillStyle = flat;
+        else { const [r,g,b] = colors[y][x]; ctx.fillStyle = `rgb(${r},${g},${b})`; }
+        ctx.fillText(chr, x * cw, y * ch);
+      }
+    }
+    c.toBlob(b => {
+      const url = URL.createObjectURL(b);
+      const a = document.createElement('a'); a.href = url; a.download = 'ascii-art.png'; a.click();
+      URL.revokeObjectURL(url);
+    }, 'image/png');
+  }
+
+  function exportHTML() {
+    if (!lastGrid) return;
+    const bg = els.bgDark.checked ? '#14110f' : '#ffffff';
+    const body = els.color.checked ? els.art.innerHTML
+      : lastGrid.plain.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    const col = els.bgDark.checked ? '#e9e2da' : '#1a1a1a';
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>ascii-art</title></head>`
+      + `<body style="background:${bg};margin:0;padding:24px">`
+      + `<pre style="font-family:'SF Mono',Menlo,Consolas,monospace;font-size:8px;`
+      + `line-height:8px;white-space:pre;color:${col}">${body}</pre></body></html>`;
+    downloadBlob(html, 'ascii-art.html', 'text/html');
+  }
+
+  // ---- sample image (a little mountain scene, drawn on a canvas) ----
+  function makeSample() {
+    const c = document.createElement('canvas'); c.width = 360; c.height = 240;
+    const ctx = c.getContext('2d');
+    const sky = ctx.createLinearGradient(0,0,0,240);
+    sky.addColorStop(0,'#1b2a4a'); sky.addColorStop(1,'#48708f');
+    ctx.fillStyle = sky; ctx.fillRect(0,0,360,240);
+    ctx.fillStyle = '#ffd66b'; ctx.beginPath(); ctx.arc(280,60,34,0,7); ctx.fill();
+    ctx.fillStyle = '#3a4a6b'; ctx.beginPath(); ctx.moveTo(0,240); ctx.lineTo(110,90); ctx.lineTo(220,240); ctx.fill();
+    ctx.fillStyle = '#56688c'; ctx.beginPath(); ctx.moveTo(140,240); ctx.lineTo(250,120); ctx.lineTo(360,240); ctx.fill();
+    ctx.fillStyle = '#26323f'; ctx.beginPath(); ctx.moveTo(0,240); ctx.lineTo(70,180); ctx.lineTo(180,240); ctx.lineTo(300,175); ctx.lineTo(360,240); ctx.fill();
+    const img = new Image(); img.onload = () => { currentImg = img; render(); }; img.src = c.toDataURL();
+  }
+
+  // ---- events ----
+  els.file.addEventListener('change', e => loadFile(e.target.files[0]));
+  els.sample.addEventListener('click', makeSample);
+
+  ['dragenter','dragover'].forEach(ev => els.drop.addEventListener(ev, e => { e.preventDefault(); els.drop.classList.add('over'); }));
+  ['dragleave','drop'].forEach(ev => els.drop.addEventListener(ev, e => { e.preventDefault(); els.drop.classList.remove('over'); }));
+  els.drop.addEventListener('drop', e => loadFile(e.dataTransfer.files[0]));
+
+  window.addEventListener('paste', e => {
+    const item = [...e.clipboardData.items].find(i => i.type.startsWith('image/'));
+    if (item) loadFile(item.getAsFile());
+  });
+
+  els.width.addEventListener('input', () => { els.widthVal.textContent = els.width.value; render(); });
+  [els.color, els.invert].forEach(el => el.addEventListener('change', render));
+  els.bgDark.addEventListener('change', () => {
+    els.artWrap.classList.toggle('bg-dark', els.bgDark.checked);
+    els.artWrap.classList.toggle('bg-light', !els.bgDark.checked);
+    render();
+  });
+  els.charset.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    charsetKey = b.dataset.cs;
+    [...els.charset.children].forEach(x => x.classList.toggle('active', x === b));
+    render();
+  });
+
+  els.copyBtn.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(lastGrid.plain); toast('Copied to clipboard!'); }
+    catch { toast('Copy failed — try Download .txt'); }
+  });
+  els.txtBtn.addEventListener('click', () => downloadBlob(lastGrid.plain, 'ascii-art.txt', 'text/plain'));
+  els.pngBtn.addEventListener('click', exportPNG);
+  els.htmlBtn.addEventListener('click', exportHTML);
+
+  window.addEventListener('resize', () => { if (currentImg) render(); });
+})();
+</script>
+</body>
+</html>

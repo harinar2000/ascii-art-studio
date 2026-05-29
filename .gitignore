@@ -1,0 +1,8 @@
+.DS_Store
+__pycache__/
+*.pyc
+# generated output
+ascii-art.txt
+ascii-art.png
+ascii-art.html
+out.*
